@@ -82,3 +82,19 @@ def find_search_field() -> dict[str, Any]:
     if len(ranked) > 1 and ranked[0]["ocr_confidence"] - ranked[1]["ocr_confidence"] < 12:
         raise RuntimeError("OCR encontrou mais de um campo plausível; não cliquei para evitar escolher o campo errado.")
     return ranked[0]
+
+
+def read_screen_text() -> str:
+    """Transcreve a tela atual para confirmação de texto após digitação."""
+    if os.name != "nt":
+        raise RuntimeError("OCR de desktop só é suportado no Windows.")
+    try:
+        import numpy as np
+        import pytesseract
+        from mss import MSS
+    except ImportError as exc:
+        raise RuntimeError("OCR requer numpy, pytesseract e mss.") from exc
+    with MSS() as sct:
+        shot = sct.grab(sct.monitors[0])
+        image = np.asarray(shot)[:, :, :3]
+    return str(pytesseract.image_to_string(image, config="--psm 11"))
