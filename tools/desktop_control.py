@@ -997,8 +997,8 @@ def _search_with_ocr_fallback(text: str, submit_key: str) -> ToolResult:
         _send_text(pyautogui, text)
         time.sleep(0.25)
         screen_text = read_screen_text()
-        normalized_screen = re.sub(r"\\s+", "", screen_text).casefold()
-        normalized_query = re.sub(r"\\s+", "", text).casefold()
+        normalized_screen = re.sub(r"\s+", "", screen_text).casefold()
+        normalized_query = re.sub(r"\s+", "", text).casefold()
         confirmed = bool(normalized_query and normalized_query in normalized_screen)
         submitted = bool(submit_key and confirmed)
         if submitted:
