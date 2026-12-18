@@ -65,7 +65,10 @@ def find_search_field() -> dict[str, Any]:
             if rect[0] - 8 <= tx <= rect[0] + rect[2] + 8
             and rect[1] - 8 <= ty <= rect[1] + rect[3] + 8
         ]
-        for x, y, w, h in containing:
+        if containing:
+            # Contornos aninhados do mesmo campo são comuns; usa o maior retângulo
+            # horizontal que contém o rótulo, evitando falsos empates.
+            x, y, w, h = max(containing, key=lambda rect: rect[2] * rect[3])
             candidates.append({
                 "word": token["word"], "ocr_confidence": token["confidence"],
                 "left": int(x + monitor["left"]), "top": int(y + monitor["top"]),
