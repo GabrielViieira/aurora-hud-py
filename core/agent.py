@@ -45,7 +45,8 @@ _DO_NOT_REMEMBER_RE = re.compile(r"(?i)\b(não (?:registre|guarde|salve|anote)|e
 _MAX_IDENTICAL_ACTION_EXECUTIONS = 2
 _NON_MUTATING_DESKTOP_TOOLS = frozenset({"capturar_tela", "listar_aplicativos"})
 # Ferramentas que já confirmam o próprio efeito e não precisam de captura automática.
-_SELF_VERIFYING_DESKTOP_TOOLS = frozenset({"pesquisar"})
+# Pesquisa precisa confirmar o campo e também observar o resultado da busca na tela.
+_SELF_VERIFYING_DESKTOP_TOOLS = frozenset()
 
 # Um provedor pode reiniciar seu timeout de socket conforme recebe bytes.
 # Impomos também um prazo de parede por chamada para que o HUD não fique

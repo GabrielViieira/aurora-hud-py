@@ -984,6 +984,43 @@ def _control_for_candidate(window: Any, candidate: dict[str, Any]) -> Any | None
     return None
 
 
+
+def _search_with_ocr_fallback(text: str, submit_key: str) -> ToolResult:
+    """Fallback visual: OCR + contorno de campo; só submete após OCR confirmar o texto."""
+    try:
+        from aurora.tools.desktop_ocr import find_search_field, read_screen_text
+        field = find_search_field()
+        pyautogui = _pyautogui()
+        x, y = _check_point(pyautogui, int(field["center_x"]), int(field["center_y"]), "campo OCR")
+        pyautogui.click(x, y)
+        time.sleep(0.08)
+        _send_text(pyautogui, text)
+        time.sleep(0.25)
+        screen_text = read_screen_text()
+        normalized_screen = re.sub(r"\s+", "", screen_text).casefold()
+        normalized_query = re.sub(r"\s+", "", text).casefold()
+        confirmed = bool(normalized_query and normalized_query in normalized_screen)
+        submitted = bool(submit_key and confirmed)
+        if submitted:
+            pyautogui.press(submit_key)
+        return ToolResult(
+            ok=confirmed,
+            summary=(
+                f"Campo de pesquisa localizado por OCR ({field['word']}, confiança {field['ocr_confidence']:.0f}%). "
+                + ("O texto foi confirmado pela leitura OCR da tela." if confirmed else
+                   "Não consegui confirmar o texto pela leitura OCR; não enviei Enter.")
+            ),
+            data={
+                "metodo": "ocr+contorno", "campo": field, "texto": text,
+                "confirmado": confirmed, "tecla_enviada": submit_key if submitted else None,
+                "ocr_trecho": screen_text[:500],
+            },
+        )
+    except Exception as exc:
+        return ToolResult.fail(f"UI Automation indisponível e fallback OCR não pôde agir com segurança: {type(exc).__name__}: {exc}")
+
+
+
 def pesquisar(ctx: ToolContext, args: dict[str, Any]) -> ToolResult:
     """Localiza a barra de pesquisa pela anatomia, digita e confirma numa só chamada."""
     del ctx
@@ -1001,11 +1038,7 @@ def pesquisar(ctx: ToolContext, args: dict[str, Any]) -> ToolResult:
 
         snapshot = _active_window_snapshot(limit=80)
         if not snapshot.get("disponivel"):
-            return ToolResult.fail(
-                "não consegui ler a interface por acessibilidade ("
-                + str(snapshot.get("motivo") or "motivo desconhecido")
-                + "). Use capturar_tela com imagem e controle os campos manualmente."
-            )
+            return _search_with_ocr_fallback(text, submit_key)
 
         # "elementos" tem os retângulos (necessários para achar o controle exato);
         # "resumo_pesquisa" é o resumo curto e serve de reserva.
@@ -1018,11 +1051,9 @@ def pesquisar(ctx: ToolContext, args: dict[str, Any]) -> ToolResult:
                     " A janela ativa não expôs nenhum controle: verifique se ela está "
                     "minimizada, atrás de outra janela ou se o aplicativo não oferece acessibilidade."
                 )
-            return ToolResult.fail(
-                f"não identifiquei a barra de pesquisa com segurança: {reason}. "
-                f"Candidatos: {_search_candidates_brief(ranked)}. "
-                "Se algum for o campo certo, use controlar_mouse com o nome dele." + hint
-            )
+            # UIA sem candidato confiável: OCR + contornos tenta identificar um campo real.
+            # O fallback também recusa ambiguidades e só envia Enter se OCR confirmar o texto.
+            return _search_with_ocr_fallback(text, submit_key)
 
         window = _active_uia_window()
         pyautogui = _pyautogui()
